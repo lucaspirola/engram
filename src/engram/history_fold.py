@@ -12,7 +12,7 @@ _META_PROMPT = (
 )
 
 async def fold_history(tail: list[ChatMessage], model: str, max_tokens: int,
-                       api_base: str = "") -> str:
+                       api_base: str = "", api_key: str = "") -> str:
     if not tail:
         return ""
     history_text = "\n".join(f"[{m.role.upper()}]: {m.content or ''}" for m in tail)
@@ -24,9 +24,18 @@ async def fold_history(tail: list[ChatMessage], model: str, max_tokens: int,
     )
     if api_base:
         kwargs["api_base"] = api_base
+    # litellm requires an api_key even for local servers; use provided key or a placeholder
+    if api_key or api_base:
+        kwargs["api_key"] = api_key or "local"
     try:
         response = await litellm.acompletion(**kwargs)
-        return response.choices[0].message.content
+        msg = response.choices[0].message
+        # Reasoning models (e.g. GLM-REAP) may return an empty content field and put
+        # the actual answer in reasoning_content — fall back to that if needed.
+        content = msg.content or ""
+        if not content:
+            content = getattr(msg, "reasoning_content", "") or ""
+        return content
     except Exception as exc:
         _log.warning("fold_history failed: %s", exc)
         return ""

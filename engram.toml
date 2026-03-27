@@ -18,7 +18,8 @@ egress_token_limit = 1500
 #   summarizer_model = "openai/local-llama"
 summarizer_model = "openai/GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf"
 summarizer_api_base = "http://localhost:8080/v1"
-summarizer_max_tokens = 300
+summarizer_api_key = "local"
+summarizer_max_tokens = 1500
 
 # REPL execution
 repl_timeout_seconds = 5.0

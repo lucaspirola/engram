@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ENGRAM Pipeline Report</title>
+<style>
+:root {
+  --bg:#0d1117;--bg2:#161b22;--bg3:#1c2128;--bg4:#21262d;
+  --border:#30363d;--text:#e6edf3;--text2:#8b949e;--text3:#6e7681;
+  --accent:#6366f1;--green:#22c55e;--red:#ef4444;--amber:#f59e0b;
+  --blue:#3b82f6;--cyan:#06b6d4;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
+
+.header{background:linear-gradient(135deg,#1a1d3a 0%,#0d1117 100%);border-bottom:1px solid var(--border);padding:24px 40px}
+.header-top{display:flex;align-items:center;gap:16px;margin-bottom:8px}
+.logo{font-size:32px;font-weight:900;letter-spacing:4px;background:linear-gradient(135deg,#6366f1,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.tagline{font-size:12px;color:var(--text2);font-style:italic}
+.scenario{font-size:15px;color:var(--text);margin-bottom:4px}
+.meta{font-size:12px;color:var(--text3)}
+
+.section{padding:24px 40px;border-bottom:1px solid var(--border)}
+.section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--text3);margin-bottom:14px}
+
+.summary-table{width:100%;border-collapse:collapse;font-size:13px}
+.summary-table th{background:var(--bg3);padding:8px 12px;text-align:left;color:var(--text2);font-weight:500;border-bottom:1px solid var(--border)}
+.summary-table td{padding:8px 12px;border-bottom:1px solid var(--bg3)}
+.turn-badge{display:inline-block;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:600;color:#fff}
+
+#pipeline-svg{width:100%;height:110px}
+
+.stepper{padding:24px 40px}
+.nav-row{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.nav-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:7px 14px;border-radius:6px;cursor:pointer;font-size:13px;transition:background .15s;white-space:nowrap}
+.nav-btn:hover{background:var(--bg4)}
+.nav-btn:disabled{opacity:.3;cursor:default}
+.step-counter{flex:1;text-align:center;font-size:13px;color:var(--text2)}
+.kbd-hint{font-size:11px;color:var(--text3)}
+
+.progress{height:3px;background:var(--bg3);border-radius:2px;margin-bottom:20px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,#6366f1,#06b6d4);transition:width .3s ease}
+
+.step-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:20px}
+
+.stage-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.stage-badge{padding:3px 9px;border-radius:5px;font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#fff}
+.agent-badge{padding:3px 8px;border-radius:4px;font-size:11px;color:#fff;font-weight:600}
+.step-icon{width:24px;height:24px;flex-shrink:0}
+.step-label{font-size:17px;font-weight:600;margin:6px 0 5px}
+.step-desc{font-size:13px;color:var(--text2);line-height:1.65;margin-bottom:14px}
+
+.tok-flow{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.tok-box{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 14px;text-align:center;flex:1}
+.tok-lbl{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--text3)}
+.tok-val{font-size:26px;font-weight:700;display:block;line-height:1.2}
+.tok-unit{font-size:11px;color:var(--text2)}
+.tok-in .tok-val{color:var(--amber)}
+.tok-out .tok-val{color:var(--green)}
+.tok-arrow{font-size:18px;color:var(--text3)}
+
+.decision{border-radius:8px;padding:12px;border-left:3px solid;font-size:13px;line-height:1.5}
+.decision.ok{background:rgba(34,197,94,.08);border-color:var(--green)}
+.decision.warn{background:rgba(245,158,11,.08);border-color:var(--amber)}
+.decision.info{background:rgba(99,102,241,.08);border-color:var(--accent)}
+
+.right-col{display:flex;flex-direction:column;gap:12px}
+.metrics-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.metrics-tbl td{padding:5px 8px;border-bottom:1px solid var(--bg3)}
+.metrics-tbl td:first-child{color:var(--text2);width:50%}
+.metrics-tbl td:last-child{font-family:'Consolas',monospace;color:var(--text)}
+.preview-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px;flex:1;display:flex;flex-direction:column}
+.preview-body{font-family:'Consolas','Courier New',monospace;font-size:12px;color:var(--text2);white-space:pre-wrap;word-break:break-all;max-height:240px;overflow-y:auto;background:var(--bg);padding:10px;border-radius:6px;flex:1}
+
+/* SVG */
+.pnode{transition:opacity .3s}
+.pnode.dim{opacity:.25}
+
+@media(max-width:860px){
+  .step-grid{grid-template-columns:1fr}
+  .header,.section,.stepper{padding:16px 20px}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <span class="logo">ENGRAM</span>
+    <span class="tagline">ENGRAM Nested Graph for Recursive Agent Memory</span>
+  </div>
+  <div class="scenario">Pipeline Simulation — Multi-Agent: Router &#x2192; Coder &#x2192; Auth Feature</div>
+  <div class="meta">Model: GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf&nbsp;&middot;&nbsp;Session: opencode-sim-001&nbsp;&middot;&nbsp;Date: 2026-03-27&nbsp;&middot;&nbsp;30 pipeline events</div>
+</div>
+
+<div class="section">
+  <div class="section-title">Simulation Summary</div>
+  <table class="summary-table">
+    <thead>
+      <tr><th>Turn</th><th>Agent</th><th>Messages</th><th>Input tokens</th>
+          <th>Backend tokens</th><th>Body offload</th><th>Fold history</th><th>RLM blocks</th></tr>
+    </thead>
+    <tbody id="summary-tbody"><tr><td><span class="turn-badge" style="background:#f59e0b">Turn 1</span></td><td>Router Agent</td><td>2</td><td>274</td><td>32</td><td>No</td><td>Yes</td><td>0</td></tr>
+<tr><td><span class="turn-badge" style="background:#3b82f6">Turn 2</span></td><td>Coder Agent</td><td>8</td><td>2,177</td><td>1,584</td><td>Yes (1)</td><td>Yes</td><td>0</td></tr>
+<tr><td><span class="turn-badge" style="background:#10b981">Turn 3</span></td><td>Auth Agent</td><td>12</td><td>3,498</td><td>272</td><td>Yes (2)</td><td>Yes</td><td>0</td></tr></tbody>
+  </table>
+</div>
+
+<div class="section">
+  <div class="section-title">Pipeline Architecture &mdash; active stage highlighted per step</div>
+  <svg id="pipeline-svg" viewBox="0 0 1100 105" preserveAspectRatio="xMidYMid meet">
+    <defs>
+      <marker id="arr" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+        <path d="M0,0 L0,6 L7,3 z" fill="#30363d"/>
+      </marker>
+    </defs>
+    <g id="pn-user" class="pnode">
+      <rect x="4" y="32" width="80" height="38" rx="7" fill="#1c2128" stroke="#30363d" stroke-width="1.5"/>
+      <text x="44" y="55" text-anchor="middle" fill="#8b949e" font-size="11" font-weight="600">USER</text>
+    </g>
+    <line x1="84" y1="51" x2="103" y2="51" stroke="#30363d" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <g id="pn-opencode" class="pnode">
+      <rect x="105" y="25" width="98" height="52" rx="7" fill="#1c2128" stroke="#30363d" stroke-width="1.5"/>
+      <text x="154" y="48" text-anchor="middle" fill="#8b949e" font-size="11" font-weight="600">OPENCODE</text>
+      <text x="154" y="63" text-anchor="middle" fill="#6e7681" font-size="9">simulation</text>
+    </g>
+    <line x1="203" y1="51" x2="222" y2="51" stroke="#30363d" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <rect x="224" y="6" width="618" height="90" rx="9" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+    <text x="533" y="19" text-anchor="middle" fill="#6e7681" font-size="8" font-weight="700" letter-spacing="1.2">ENGRAM PIPELINE</text>
+
+    <g id="pn-deconstruct" class="pnode">
+      <rect x="232" y="24" width="82" height="60" rx="6" fill="#1c2128" stroke="#8b5cf6" stroke-width="1"/>
+      <text x="273" y="50" text-anchor="middle" fill="#8b5cf6" font-size="10" font-weight="600">DECON-</text>
+      <text x="273" y="62" text-anchor="middle" fill="#8b5cf6" font-size="10" font-weight="600">STRUCT</text>
+      <text x="273" y="76" text-anchor="middle" fill="#6e7681" font-size="8">head/tail/body</text>
+    </g>
+    <line x1="314" y1="51" x2="326" y2="51" stroke="#30363d" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <g id="pn-fold" class="pnode">
+      <rect x="328" y="24" width="82" height="60" rx="6" fill="#1c2128" stroke="#f59e0b" stroke-width="1"/>
+      <text x="369" y="50" text-anchor="middle" fill="#f59e0b" font-size="10" font-weight="600">FOLD</text>
+      <text x="369" y="62" text-anchor="middle" fill="#f59e0b" font-size="10" font-weight="600">HISTORY</text>
+      <text x="369" y="76" text-anchor="middle" fill="#6e7681" font-size="8">summarise tail</text>
+    </g>
+    <line x1="410" y1="51" x2="422" y2="51" stroke="#30363d" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <g id="pn-repl" class="pnode">
+      <rect x="424" y="24" width="82" height="60" rx="6" fill="#1c2128" stroke="#10b981" stroke-width="1"/>
+      <text x="465" y="50" text-anchor="middle" fill="#10b981" font-size="10" font-weight="600">REPL</text>
+      <text x="465" y="62" text-anchor="middle" fill="#10b981" font-size="10" font-weight="600">INJECT</text>
+      <text x="465" y="76" text-anchor="middle" fill="#6e7681" font-size="8">offload bodies</text>
+    </g>
+    <line x1="506" y1="51" x2="518" y2="51" stroke="#30363d" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <g id="pn-cap" class="pnode">
+      <rect x="520" y="24" width="82" height="60" rx="6" fill="#1c2128" stroke="#ef4444" stroke-width="1"/>
+      <text x="561" y="50" text-anchor="middle" fill="#ef4444" font-size="10" font-weight="600">CONTEXT</text>
+      <text x="561" y="62" text-anchor="middle" fill="#ef4444" font-size="10" font-weight="600">CAP</text>
+      <text x="561" y="76" text-anchor="middle" fill="#6e7681" font-size="8">enforce limit</text>
+    </g>
+    <line x1="602" y1="51" x2="614" y2="51" stroke="#30363d" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <g id="pn-forward" class="pnode">
+      <rect x="616" y="24" width="82" height="60" rx="6" fill="#1c2128" stroke="#6366f1" stroke-width="1"/>
+      <text x="657" y="50" text-anchor="middle" fill="#6366f1" font-size="10" font-weight="600">FORWARD</text>
+      <text x="657" y="62" text-anchor="middle" fill="#6366f1" font-size="10" font-weight="600">REQUEST</text>
+      <text x="657" y="76" text-anchor="middle" fill="#6e7681" font-size="8">send to LLM</text>
+    </g>
+    <line x1="698" y1="51" x2="710" y2="51" stroke="#30363d" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <g id="pn-rlm" class="pnode">
+      <rect x="712" y="24" width="82" height="60" rx="6" fill="#1c2128" stroke="#f97316" stroke-width="1"/>
+      <text x="753" y="50" text-anchor="middle" fill="#f97316" font-size="10" font-weight="600">RLM</text>
+      <text x="753" y="62" text-anchor="middle" fill="#f97316" font-size="10" font-weight="600">LOOP</text>
+      <text x="753" y="76" text-anchor="middle" fill="#6e7681" font-size="8">exec repl blocks</text>
+    </g>
+    <line x1="794" y1="51" x2="806" y2="51" stroke="#30363d" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <g id="pn-llm" class="pnode">
+      <rect x="845" y="24" width="88" height="55" rx="7" fill="#1c2128" stroke="#3b82f6" stroke-width="1.5"/>
+      <text x="889" y="48" text-anchor="middle" fill="#3b82f6" font-size="11" font-weight="600">LOCAL LLM</text>
+      <text x="889" y="63" text-anchor="middle" fill="#6e7681" font-size="9">:8080</text>
+    </g>
+    <line x1="808" y1="51" x2="843" y2="51" stroke="#30363d" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <path d="M845,70 Q810,95 650,95 Q440,95 224,95 Q170,95 154,77"
+          fill="none" stroke="#06b6d4" stroke-width="1.5" stroke-dasharray="4,3"
+          marker-end="url(#arr)"/>
+    <text x="530" y="103" text-anchor="middle" fill="#06b6d4" font-size="8">response</text>
+  </svg>
+</div>
+
+<div class="stepper">
+  <div class="section-title">Step-by-Step Pipeline Trace</div>
+
+  <div class="nav-row">
+    <button class="nav-btn" id="btn-first">&#x276E;&#x276E; First</button>
+    <button class="nav-btn" id="btn-prev">&#x2190; Prev</button>
+    <span class="step-counter" id="step-counter">Step 1 of 30</span>
+    <button class="nav-btn" id="btn-next">Next &#x2192;</button>
+    <button class="nav-btn" id="btn-last">Last &#x276F;&#x276F;</button>
+    <span class="kbd-hint">&#x2190;&#x2192; keys</span>
+  </div>
+
+  <div class="progress"><div class="progress-fill" id="pfill" style="width:0%"></div></div>
+
+  <div class="step-grid">
+    <div class="panel">
+      <div class="stage-row">
+        <svg class="step-icon" id="step-icon" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+        </svg>
+        <span class="stage-badge" id="stage-badge">STAGE</span>
+        <span class="agent-badge" id="agent-badge">Agent</span>
+      </div>
+      <div class="step-label" id="step-label">Loading&hellip;</div>
+      <div class="step-desc"  id="step-desc"></div>
+
+      <div class="tok-flow">
+        <div class="tok-box tok-in">
+          <div class="tok-lbl">Input tokens</div>
+          <span class="tok-val" id="tok-in">&mdash;</span>
+          <div class="tok-unit">received</div>
+        </div>
+        <div class="tok-arrow">&#x2192;</div>
+        <div class="tok-box tok-out">
+          <div class="tok-lbl">Output tokens</div>
+          <span class="tok-val" id="tok-out">&mdash;</span>
+          <div class="tok-unit">result</div>
+        </div>
+      </div>
+
+      <div class="decision info" id="decision">
+        <span id="decision-text">&mdash;</span>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <div class="panel">
+        <div class="section-title">Stage Metrics</div>
+        <table class="metrics-tbl" id="metrics-tbl"></table>
+      </div>
+      <div class="preview-wrap panel">
+        <div class="section-title">Content Preview</div>
+        <div class="preview-body" id="preview-body">&mdash;</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STEPS      = [{"ts": 1774617128.0372584, "turn": 1, "agent": "router", "stage": "receive", "label": "ENGRAM receives request", "description": "2 message(s) arrive from OpenCode (274 tokens total). Session: opencode-sim-001.", "highlight": "engram", "data": {"message_count": 2, "total_tokens": 274, "session_id": "opencode-sim-001", "model": "GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf", "messages": [{"role": "system", "preview": "You are operating as and within the OpenCode CLI, a terminal-based agentic coding assistant. You are expected to be precise, safe, and helpful.\n\nYou c… [926 chars omitted]", "chars": 1077}, {"role": "user", "preview": "I need a FastAPI microservice with full user management: create, read, update, delete users. Start by creating src/main.py with all the endpoints.", "chars": 146}]}}, {"ts": 1774617128.0374365, "turn": 1, "agent": "router", "stage": "deconstruct", "label": "Deconstruct — split head / tail / body", "description": "Messages split into: HEAD (the latest user turn, 32 tokens), TAIL (1 earlier messages, 242 tokens), BODY (0 large messages, 0 tokens). All messages are below threshold (body_line=50, body_token=1000) → no offload.", "highlight": "deconstruct", "data": {"head_tokens": 32, "head_preview": "I need a FastAPI microservice with full user management: create, read, update, delete users. Start by creating src/main.py with all the endpoints.", "tail_count": 1, "tail_tokens": 242, "body_count": 0, "body_tokens": 0, "body_decision": "All messages are below threshold (body_line=50, body_token=1000) → no offload", "body_line_threshold": 50, "body_token_threshold": 1000, "tail_messages": [{"role": "system", "preview": "You are operating as and within the OpenCode CLI, a terminal-based agentic coding assistant. You are expected to be precise, safe, and helpful.\n\nYou c… [926 chars omitted]", "chars": 1077}], "body_messages": []}}, {"ts": 1774617128.037462, "turn": 1, "agent": "router", "stage": "fold_start", "label": "Fold History — summarising older turns", "description": "Tail has 1 message(s) (242 tokens). Sending to summariser model (openai/GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf) to produce a compressed summary (max 1500 tokens).", "highlight": "fold", "data": {"tail_count": 1, "tail_tokens": 242, "summarizer_model": "openai/GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf", "max_tokens": 1500}}, {"ts": 1774617138.7872546, "turn": 1, "agent": "router", "stage": "fold_done", "label": "Fold History — result", "description": "Summary produced: 1500 tokens (compression ratio 0.2:1 — 242 → 1500 tokens). Older turns are now replaced by this dense summary.", "highlight": "fold", "data": {"fold_produced": true, "input_tokens": 242, "output_tokens": 1500, "compression_ratio": 0.2, "summary_preview": "1.  **Analyze the Request:**\n    *   **Goal:** Summarize architectural decisions, constraints, and progress into a dense list of bullet points (max 10) based *only* on the provided conversation history.\n    *   **Constraint 1 (Max 10 bullets):** The summary must be concise.\n    *   **Constraint 2 (O… [6358 chars omitted]"}}, {"ts": 1774617138.7872975, "turn": 1, "agent": "router", "stage": "repl_skip", "label": "REPL Inject — skipped", "description": "No body messages to offload. All content fits within normal context.", "highlight": "repl", "data": {"reason": "no body messages"}}, {"ts": 1774617138.79356, "turn": 1, "agent": "router", "stage": "cap_check", "label": "Context Cap — enforce token limit", "description": "Payload (32 tokens) is within the cap of 8192 tokens. No truncation needed.", "highlight": "cap", "data": {"tokens_before": 32, "tokens_after": 32, "cap": 8192, "truncated": false, "messages_count": 1, "messages": [{"role": "user", "preview": "I need a FastAPI microservice with full user management: create, read, update, delete users. Start by creating src/main.py with all the endpoints.", "chars": 146}]}}, {"ts": 1774617138.793616, "turn": 1, "agent": "router", "stage": "forward", "label": "Forward — sending payload to LLM", "description": "Sending 1 message(s) (32 tokens) to GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf at http://localhost:8080.", "highlight": "llm", "data": {"payload_tokens": 32, "message_count": 1, "model": "GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf", "backend_url": "http://localhost:8080"}}, {"ts": 1774617154.5760236, "turn": 1, "agent": "router", "stage": "response", "label": "LLM Response received", "description": "LLM returned 1050 tokens. Checking for ```repl code blocks that would trigger the RLM loop.", "highlight": "response", "data": {"response_tokens": 1050, "response_preview": "Here is a complete, functional FastAPI microservice.\n\nFor this example, I have used an **in-memory database** (a Python list). This is ideal for starting a microservice because it requires no external database setup (like PostgreSQL) to get the code running immediately.\n\n### Prerequisites\n\nYou will … [3772 chars omitted]", "finish_reason": "stop"}}, {"ts": 1774617154.5762126, "turn": 1, "agent": "router", "stage": "rlm_skip", "label": "RLM Loop — skipped", "description": "No ```repl blocks in LLM response. Single inference pass is sufficient.", "highlight": "response", "data": {"reason": "no repl blocks in response"}}, {"ts": 1774617154.576367, "turn": 1, "agent": "router", "stage": "done", "label": "ENGRAM returns response to OpenCode", "description": "Pipeline complete. Response (1050 tokens) returned to OpenCode client. Summary: 0 body offload(s), fold produced, 0 RLM block(s) executed.", "highlight": "opencode", "data": {"session_id": "opencode-sim-001", "model": "GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf", "input_msg_count": 2, "input_tokens": 274, "body_offloaded": 0, "tail_folded": 1, "fold_produced": true, "repl_vars": [], "cap_tokens": 8192, "backend_tokens_sent": 32, "rlm_blocks_executed": 0}}, {"ts": 1774617154.5893962, "turn": 2, "agent": "coder", "stage": "receive", "label": "ENGRAM receives request", "description": "8 message(s) arrive from OpenCode (2177 tokens total). Session: opencode-sim-001.", "highlight": "engram", "data": {"message_count": 8, "total_tokens": 2177, "session_id": "opencode-sim-001", "model": "GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf", "messages": [{"role": "system", "preview": "You are operating as and within the OpenCode CLI, a terminal-based agentic coding assistant. You are expected to be precise, safe, and helpful.\n\nYou c… [926 chars omitted]", "chars": 1077}, {"role": "user", "preview": "I need a FastAPI microservice with full user management: create, read, update, delete users. Start by creating src/main.py with all the endpoints.", "chars": 146}, {"role": "assistant", "preview": "Here is a complete, functional FastAPI microservice.\n\nFor this example, I have used an **in-memory database** (a Python list). This is ideal for start… [3922 chars omitted]", "chars": 4072}, {"role": "assistant", "preview": "", "chars": 0}, {"role": "tool", "preview": "File written successfully: /home/user/project/src/main.py (112 lines)", "chars": 69}, {"role": "assistant", "preview": "", "chars": 0}, {"role": "tool", "preview": "from fastapi import FastAPI, HTTPException, Depends\nfrom pydantic import BaseModel, EmailStr\nfrom typing import Optional, List\nimport uuid\n\napp = Fast… [3027 chars omitted]", "chars": 3178}, {"role": "user", "preview": "Perfect. Now add JWT authentication. All endpoints except GET /health should require a valid Bearer token. Add a POST /token endpoint for login.", "chars": 144}]}}, {"ts": 1774617154.590337, "turn": 2, "agent": "coder", "stage": "deconstruct", "label": "Deconstruct — split head / tail / body", "description": "Messages split into: HEAD (the latest user turn, 30 tokens), TAIL (6 earlier messages, 1097 tokens), BODY (1 large messages, 1050 tokens). 1 message(s) exceed the 50-line / 1000-token threshold → offloaded to REPL.", "highlight": "deconstruct", "data": {"head_tokens": 30, "head_preview": "Perfect. Now add JWT authentication. All endpoints except GET /health should require a valid Bearer token. Add a POST /token endpoint for login.", "tail_count": 6, "tail_tokens": 1097, "body_count": 1, "body_tokens": 1050, "body_decision": "1 message(s) exceed the 50-line / 1000-token threshold → offloaded to REPL", "body_line_threshold": 50, "body_token_threshold": 1000, "tail_messages": [{"role": "system", "preview": "You are operating as and within the OpenCode CLI, a terminal-based agentic coding assistant. You are expected to be precise, safe, and helpful.\n\nYou c… [926 chars omitted]", "chars": 1077}, {"role": "user", "preview": "I need a FastAPI microservice with full user management: create, read, update, delete users. Start by creating src/main.py with all the endpoints.", "chars": 146}, {"role": "assistant", "preview": "", "chars": 0}, {"role": "tool", "preview": "File written successfully: /home/user/project/src/main.py (112 lines)", "chars": 69}, {"role": "assistant", "preview": "", "chars": 0}, {"role": "tool", "preview": "from fastapi import FastAPI, HTTPException, Depends\nfrom pydantic import BaseModel, EmailStr\nfrom typing import Optional, List\nimport uuid\n\napp = Fast… [3027 chars omitted]", "chars": 3178}], "body_messages": [{"role": "assistant", "preview": "Here is a complete, functional FastAPI microservice.\n\nFor this example, I have used an **in-memory database** (a Python list). This is ideal for start… [3922 chars omitted]", "chars": 4072}]}}, {"ts": 1774617154.590369, "turn": 2, "agent": "coder", "stage": "fold_start", "label": "Fold History — summarising older turns", "description": "Tail has 6 message(s) (1097 tokens). Sending to summariser model (openai/GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf) to produce a compressed summary (max 1500 tokens).", "highlight": "fold", "data": {"tail_count": 6, "tail_tokens": 1097, "summarizer_model": "openai/GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf", "max_tokens": 1500}}, {"ts": 1774617165.71244, "turn": 2, "agent": "coder", "stage": "fold_done", "label": "Fold History — result", "description": "Summary produced: 1500 tokens (compression ratio 0.7:1 — 1097 → 1500 tokens). Older turns are now replaced by this dense summary.", "highlight": "fold", "data": {"fold_produced": true, "input_tokens": 1097, "output_tokens": 1500, "compression_ratio": 0.7, "summary_preview": "1.  **Analyze the Request:**\n    *   **Goal:** Summarize architectural decisions, constraints, and progress from the provided conversation history.\n    *   **Format:** Dense list of bullet points (max 10).\n    *   **Content:** Architectural decisions, constraints, progress.\n    *   **Source Material… [5984 chars omitted]"}}, {"ts": 1774617165.7124991, "turn": 2, "agent": "coder", "stage": "repl_inject", "label": "REPL Inject — large messages stored in sandbox", "description": "1 large message(s) stored as Python variables (context_file_v1) in the session REPL sandbox. The synthetic prompt will reference these variables by name instead of inlining the raw content — keeping the backend payload small.", "highlight": "repl", "data": {"vars_injected": ["context_file_v1"], "body_tokens_removed": 1050}}, {"ts": 1774617165.7191842, "turn": 2, "agent": "coder", "stage": "cap_check", "label": "Context Cap — enforce token limit", "description": "Payload (1584 tokens) is within the cap of 8192 tokens. No truncation needed.", "highlight": "cap", "data": {"tokens_before": 1584, "tokens_after": 1584, "cap": 8192, "truncated": false, "messages_count": 1, "messages": [{"role": "user", "preview": "You are an expert developer. The following files are too large for direct context and have been loaded into the Python REPL as variables: context_file… [6548 chars omitted]", "chars": 6698}]}}, {"ts": 1774617165.7192292, "turn": 2, "agent": "coder", "stage": "forward", "label": "Forward — sending payload to LLM", "description": "Sending 1 message(s) (1584 tokens) to GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf at http://localhost:8080.", "highlight": "llm", "data": {"payload_tokens": 1584, "message_count": 1, "model": "GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf", "backend_url": "http://localhost:8080"}}, {"ts": 1774617191.878911, "turn": 2, "agent": "coder", "stage": "response", "label": "LLM Response received", "description": "LLM returned 790 tokens. Checking for ```repl code blocks that would trigger the RLM loop.", "highlight": "response", "data": {"response_tokens": 790, "response_preview": "```python\nimport json\nfrom typing import Optional\nfrom datetime import datetime, timedelta\n\n# Assume context_file_v1 is accessible in the environment\n# We will reconstruct the main.py with JWT authentication added.\n\ndef update_with_jwt():\n    # 1. Construct the new imports including JWT libraries\n  … [3253 chars omitted]", "finish_reason": "stop"}}, {"ts": 1774617191.8793278, "turn": 2, "agent": "coder", "stage": "rlm_skip", "label": "RLM Loop — skipped", "description": "No ```repl blocks in LLM response. Single inference pass is sufficient.", "highlight": "response", "data": {"reason": "no repl blocks in response"}}, {"ts": 1774617191.8798192, "turn": 2, "agent": "coder", "stage": "done", "label": "ENGRAM returns response to OpenCode", "description": "Pipeline complete. Response (790 tokens) returned to OpenCode client. Summary: 1 body offload(s), fold produced, 0 RLM block(s) executed.", "highlight": "opencode", "data": {"session_id": "opencode-sim-001", "model": "GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf", "input_msg_count": 8, "input_tokens": 2177, "body_offloaded": 1, "tail_folded": 6, "fold_produced": true, "repl_vars": ["context_file_v1"], "cap_tokens": 8192, "backend_tokens_sent": 1584, "rlm_blocks_executed": 0}}, {"ts": 1774617191.892469, "turn": 3, "agent": "auth", "stage": "receive", "label": "ENGRAM receives request", "description": "12 message(s) arrive from OpenCode (3498 tokens total). Session: opencode-sim-001.", "highlight": "engram", "data": {"message_count": 12, "total_tokens": 3498, "session_id": "opencode-sim-001", "model": "GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf", "messages": [{"role": "system", "preview": "You are operating as and within the OpenCode CLI, a terminal-based agentic coding assistant. You are expected to be precise, safe, and helpful.\n\nYou c… [926 chars omitted]", "chars": 1077}, {"role": "user", "preview": "I need a FastAPI microservice with full user management.", "chars": 56}, {"role": "assistant", "preview": "Here is a complete, functional FastAPI microservice.\n\nFor this example, I have used an **in-memory database** (a Python list). This is ideal for start… [3922 chars omitted]", "chars": 4072}, {"role": "assistant", "preview": "", "chars": 0}, {"role": "tool", "preview": "File written: src/main.py (112 lines)", "chars": 37}, {"role": "user", "preview": "Add JWT authentication to all endpoints.", "chars": 40}, {"role": "assistant", "preview": "```python\nimport json\nfrom typing import Optional\nfrom datetime import datetime, timedelta\n\n# Assume context_file_v1 is accessible in the environment\n… [3403 chars omitted]", "chars": 3553}, {"role": "assistant", "preview": "", "chars": 0}, {"role": "tool", "preview": "Edit applied: added JWT imports, Token model, create_access_token, get_current_user, /token endpoint. Modified 8 existing endpoints to require authent… [8 chars omitted]", "chars": 158}, {"role": "assistant", "preview": "", "chars": 0}, {"role": "tool", "preview": "from fastapi import FastAPI, HTTPException, Depends\nfrom pydantic import BaseModel, EmailStr\nfrom typing import Optional, List\nimport uuid\n\napp = Fast… [5400 chars omitted]", "chars": 5551}, {"role": "user", "preview": "Great work! One more thing: add rate limiting to the POST /users and POST /token endpoints (max 10 requests/minute per IP). Use slowapi or a similar l… [19 chars omitted]", "chars": 169}]}}, {"ts": 1774617191.8940141, "turn": 3, "agent": "auth", "stage": "deconstruct", "label": "Deconstruct — split head / tail / body", "description": "Messages split into: HEAD (the latest user turn, 39 tokens), TAIL (9 earlier messages, 1619 tokens), BODY (2 large messages, 1840 tokens). 2 message(s) exceed the 50-line / 1000-token threshold → offloaded to REPL.", "highlight": "deconstruct", "data": {"head_tokens": 39, "head_preview": "Great work! One more thing: add rate limiting to the POST /users and POST /token endpoints (max 10 requests/minute per IP). Use slowapi or a similar lightweight library.", "tail_count": 9, "tail_tokens": 1619, "body_count": 2, "body_tokens": 1840, "body_decision": "2 message(s) exceed the 50-line / 1000-token threshold → offloaded to REPL", "body_line_threshold": 50, "body_token_threshold": 1000, "tail_messages": [{"role": "system", "preview": "You are operating as and within the OpenCode CLI, a terminal-based agentic coding assistant. You are expected to be precise, safe, and helpful.\n\nYou c… [926 chars omitted]", "chars": 1077}, {"role": "user", "preview": "I need a FastAPI microservice with full user management.", "chars": 56}, {"role": "assistant", "preview": "", "chars": 0}, {"role": "tool", "preview": "File written: src/main.py (112 lines)", "chars": 37}, {"role": "user", "preview": "Add JWT authentication to all endpoints.", "chars": 40}, {"role": "assistant", "preview": "", "chars": 0}, {"role": "tool", "preview": "Edit applied: added JWT imports, Token model, create_access_token, get_current_user, /token endpoint. Modified 8 existing endpoints to require authent… [8 chars omitted]", "chars": 158}, {"role": "assistant", "preview": "", "chars": 0}, {"role": "tool", "preview": "from fastapi import FastAPI, HTTPException, Depends\nfrom pydantic import BaseModel, EmailStr\nfrom typing import Optional, List\nimport uuid\n\napp = Fast… [5400 chars omitted]", "chars": 5551}], "body_messages": [{"role": "assistant", "preview": "Here is a complete, functional FastAPI microservice.\n\nFor this example, I have used an **in-memory database** (a Python list). This is ideal for start… [3922 chars omitted]", "chars": 4072}, {"role": "assistant", "preview": "```python\nimport json\nfrom typing import Optional\nfrom datetime import datetime, timedelta\n\n# Assume context_file_v1 is accessible in the environment\n… [3403 chars omitted]", "chars": 3553}]}}, {"ts": 1774617191.8940487, "turn": 3, "agent": "auth", "stage": "fold_start", "label": "Fold History — summarising older turns", "description": "Tail has 9 message(s) (1619 tokens). Sending to summariser model (openai/GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf) to produce a compressed summary (max 1500 tokens).", "highlight": "fold", "data": {"tail_count": 9, "tail_tokens": 1619, "summarizer_model": "openai/GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf", "max_tokens": 1500}}, {"ts": 1774617201.9047651, "turn": 3, "agent": "auth", "stage": "fold_done", "label": "Fold History — result", "description": "Summary produced: 174 tokens (compression ratio 9.3:1 — 1619 → 174 tokens). Older turns are now replaced by this dense summary.", "highlight": "fold", "data": {"fold_produced": true, "input_tokens": 1619, "output_tokens": 174, "compression_ratio": 9.3, "summary_preview": "*   **Framework & Models:** Utilized FastAPI with Pydantic models (`UserCreate`, `UserUpdate`, `UserResponse`) for input validation.\n*   **Data Persistence:** Implemented an in-memory dictionary (`users_db`) to store user entities (ID, username, email, password hash, active status) for prototyping.\n… [519 chars omitted]"}}, {"ts": 1774617201.9048588, "turn": 3, "agent": "auth", "stage": "repl_inject", "label": "REPL Inject — large messages stored in sandbox", "description": "2 large message(s) stored as Python variables (context_file_v1, context_file_v2) in the session REPL sandbox. The synthetic prompt will reference these variables by name instead of inlining the raw content — keeping the backend payload small.", "highlight": "repl", "data": {"vars_injected": ["context_file_v1", "context_file_v2"], "body_tokens_removed": 1840}}, {"ts": 1774617201.9080875, "turn": 3, "agent": "auth", "stage": "cap_check", "label": "Context Cap — enforce token limit", "description": "Payload (272 tokens) is within the cap of 8192 tokens. No truncation needed.", "highlight": "cap", "data": {"tokens_before": 272, "tokens_after": 272, "cap": 8192, "truncated": false, "messages_count": 1, "messages": [{"role": "user", "preview": "You are an expert developer. The following files are too large for direct context and have been loaded into the Python REPL as variables: context_file… [1124 chars omitted]", "chars": 1274}]}}, {"ts": 1774617201.9081755, "turn": 3, "agent": "auth", "stage": "forward", "label": "Forward — sending payload to LLM", "description": "Sending 1 message(s) (272 tokens) to GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf at http://localhost:8080.", "highlight": "llm", "data": {"payload_tokens": 272, "message_count": 1, "model": "GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf", "backend_url": "http://localhost:8080"}}, {"ts": 1774617244.5947447, "turn": 3, "agent": "auth", "stage": "response", "label": "LLM Response received", "description": "LLM returned 544 tokens. Checking for ```repl code blocks that would trigger the RLM loop.", "highlight": "response", "data": {"response_tokens": 544, "response_preview": "```python\nimport time\nfrom slowapi import Request, Response, APIError\nfrom slowapi.error import Handler\nfrom slowapi.rate_limit import RateLimiter\n\n# Assuming context_file_v1 contains the 'app' instance from FastAPI\n# and context_file_v2 contains the routes (though we focus on the middleware here).\n… [2381 chars omitted]", "finish_reason": "stop"}}, {"ts": 1774617244.594989, "turn": 3, "agent": "auth", "stage": "rlm_skip", "label": "RLM Loop — skipped", "description": "No ```repl blocks in LLM response. Single inference pass is sufficient.", "highlight": "response", "data": {"reason": "no repl blocks in response"}}, {"ts": 1774617244.5954938, "turn": 3, "agent": "auth", "stage": "done", "label": "ENGRAM returns response to OpenCode", "description": "Pipeline complete. Response (544 tokens) returned to OpenCode client. Summary: 2 body offload(s), fold produced, 0 RLM block(s) executed.", "highlight": "opencode", "data": {"session_id": "opencode-sim-001", "model": "GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf", "input_msg_count": 12, "input_tokens": 3498, "body_offloaded": 2, "tail_folded": 9, "fold_produced": true, "repl_vars": ["context_file_v1", "context_file_v2"], "cap_tokens": 8192, "backend_tokens_sent": 272, "rlm_blocks_executed": 0}}];
+const AGENTCLR   = {"router": "#f59e0b", "coder": "#3b82f6", "auth": "#10b981"};
+const STAGECLR   = {"engram": "#6366f1", "deconstruct": "#8b5cf6", "fold": "#f59e0b", "repl": "#10b981", "cap": "#ef4444", "llm": "#3b82f6", "response": "#06b6d4", "rlm": "#f97316", "opencode": "#22c55e"};
+const ICONS      = {"receive": "inbox", "deconstruct": "scissors", "fold_start": "refresh-cw", "fold_done": "file-text", "fold_skip": "skip-forward", "repl_inject": "upload", "repl_skip": "skip-forward", "cap_check": "target", "forward": "send", "response": "message-square", "rlm_start": "cpu", "rlm_forward": "repeat", "rlm_done": "check-circle", "rlm_skip": "skip-forward", "done": "flag"};
+
+// SVG node ID -> highlight key mapping
+const HLMAP = {
+  engram:      ["pn-deconstruct","pn-fold","pn-repl","pn-cap","pn-forward","pn-rlm"],
+  deconstruct: ["pn-deconstruct"],
+  fold:        ["pn-fold"],
+  repl:        ["pn-repl"],
+  cap:         ["pn-cap"],
+  llm:         ["pn-llm","pn-forward"],
+  response:    ["pn-llm"],
+  rlm:         ["pn-rlm"],
+  opencode:    ["pn-opencode"],
+};
+
+// Feather-like SVG icon paths (subset)
+const SVGPATHS = {
+  "inbox":        '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/>',
+  "scissors":     '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/>',
+  "refresh-cw":   '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>',
+  "file-text":    '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>',
+  "skip-forward": '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/>',
+  "upload":       '<polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/>',
+  "target":       '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  "send":         '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+  "message-square":'<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>',
+  "cpu":          '<rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/>',
+  "repeat":       '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/>',
+  "check-circle": '<path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+  "flag":         '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
+};
+
+function setIcon(stage) {
+  const key = ICONS[stage] || "cpu";
+  const path = SVGPATHS[key] || SVGPATHS["cpu"];
+  const el = document.getElementById("step-icon");
+  el.setAttribute("viewBox","0 0 24 24");
+  el.innerHTML = path;  // safe: our own constant strings, not user input
+}
+
+let idx = 0;
+
+function applyHighlight(hl) {
+  const allNodes = document.querySelectorAll(".pnode");
+  allNodes.forEach(n => {
+    n.classList.remove("dim");
+    const r = n.querySelector("rect");
+    if (r) {
+      r.setAttribute("stroke-width","1");
+      r.style.filter = "";
+    }
+    n.classList.add("dim");
+  });
+  // always keep user visible
+  const userNode = document.getElementById("pn-user");
+  if (userNode) userNode.classList.remove("dim");
+
+  const targets = HLMAP[hl] || [];
+  targets.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove("dim");
+    const r = el.querySelector("rect");
+    if (r) {
+      const c = STAGECLR[hl] || "#6366f1";
+      r.setAttribute("stroke", c);
+      r.setAttribute("stroke-width", "2.5");
+      r.style.filter = "drop-shadow(0 0 5px " + c + ")";
+    }
+  });
+
+  // opencode always visible if response or done
+  if (hl === "opencode" || hl === "response" || hl === "done") {
+    const oc = document.getElementById("pn-opencode");
+    if (oc) oc.classList.remove("dim");
+  }
+}
+
+function buildPreviewText(step) {
+  const d = step.data || {};
+  const lines = [];
+  const addSection = (title, items) => {
+    if (!items || !items.length) return;
+    lines.push("=== " + title + " ===");
+    items.forEach(m => {
+      if (typeof m === "object" && m.role) {
+        lines.push("[" + m.role.toUpperCase() + "] " + (m.preview || "(empty)") +
+                   " (" + (m.chars || 0) + " chars)");
+      } else {
+        lines.push(String(m));
+      }
+    });
+    lines.push("");
+  };
+  addSection("Messages", d.messages || d.messages_preview);
+  if (d.head_preview)   { lines.push("=== HEAD (user request) ==="); lines.push(d.head_preview); lines.push(""); }
+  addSection("TAIL messages", d.tail_messages);
+  addSection("BODY (offloaded)", d.body_messages);
+  if (d.summary_preview)  { lines.push("=== Fold Summary ==="); lines.push(d.summary_preview); lines.push(""); }
+  if (d.response_preview) { lines.push("=== LLM Response ==="); lines.push(d.response_preview); lines.push(""); }
+  if (d.final_preview)    { lines.push("=== Final Response ==="); lines.push(d.final_preview); lines.push(""); }
+  addSection("REPL Blocks", d.blocks);
+  addSection("REPL Outputs", d.outputs);
+  return lines.join("\n").trim() || "(no preview)";
+}
+
+function buildMetricsRows(step) {
+  const d = step.data || {};
+  const rows = [
+    ["stage",     step.stage],
+    ["turn",      "Turn " + step.turn + " — " + (step.agent || "?")],
+    ["timestamp", new Date(step.ts * 1000).toLocaleTimeString()],
+  ];
+  const add = (k, v) => rows.push([k, v]);
+  if ("total_tokens"      in d) add("total input tokens",         d.total_tokens.toLocaleString());
+  if ("message_count"     in d) add("messages in payload",        d.message_count);
+  if ("head_tokens"       in d) add("head tokens",                d.head_tokens.toLocaleString());
+  if ("tail_count"        in d) add("tail messages",              d.tail_count);
+  if ("tail_tokens"       in d) add("tail tokens",                d.tail_tokens.toLocaleString());
+  if ("body_count"        in d) add("body messages (offloaded)",  d.body_count);
+  if ("body_tokens"       in d) add("body tokens removed",        d.body_tokens.toLocaleString());
+  if ("input_tokens"      in d && step.stage.startsWith("fold"))
+                                 add("fold input tokens",          d.input_tokens.toLocaleString());
+  if ("output_tokens"     in d) add("fold output tokens",         (d.output_tokens||0).toLocaleString());
+  if ("compression_ratio" in d && d.compression_ratio)
+                                 add("compression ratio",          d.compression_ratio + ":1");
+  if ("vars_injected"     in d) add("REPL vars injected",         (d.vars_injected||[]).join(", ")||"none");
+  if ("tokens_before"     in d) add("tokens before cap",          d.tokens_before.toLocaleString());
+  if ("tokens_after"      in d) add("tokens after cap",           d.tokens_after.toLocaleString());
+  if ("cap"               in d) add("cap limit",                  d.cap.toLocaleString());
+  if ("truncated"         in d) add("truncated",                  d.truncated ? "YES" : "No");
+  if ("payload_tokens"    in d) add("backend payload tokens",     d.payload_tokens.toLocaleString());
+  if ("response_tokens"   in d) add("response tokens",            d.response_tokens.toLocaleString());
+  if ("block_count"       in d) add("REPL blocks found",          d.block_count);
+  if ("final_tokens"      in d) add("final response tokens",      d.final_tokens.toLocaleString());
+  return rows;
+}
+
+function render(i) {
+  idx = i;
+  const step = STEPS[idx];
+  const d    = step.data || {};
+
+  // Progress
+  const pct = STEPS.length > 1 ? (idx / (STEPS.length-1)) * 100 : 100;
+  document.getElementById("pfill").style.width = pct + "%";
+  document.getElementById("step-counter").textContent =
+    "Step " + (idx+1) + " of " + STEPS.length +
+    "  —  Turn " + step.turn + " (" + (step.agent||"?") + ")";
+
+  applyHighlight(step.highlight);
+  setIcon(step.stage);
+
+  const sc = STAGECLR[step.highlight] || "#6366f1";
+  const ac = AGENTCLR[step.agent]     || "#666";
+  const sb = document.getElementById("stage-badge");
+  sb.textContent         = step.stage.toUpperCase().replace(/_/g," ");
+  sb.style.background    = sc;
+  const ab = document.getElementById("agent-badge");
+  ab.textContent         = "Turn " + step.turn + " · " + (step.agent||"?");
+  ab.style.background    = ac;
+
+  document.getElementById("step-label").textContent = step.label;
+  document.getElementById("step-desc").textContent  = step.description;
+
+  // Tokens
+  const tokIn  = d.total_tokens  ?? d.input_tokens  ?? d.tokens_before ?? d.payload_tokens ?? null;
+  const tokOut = d.tokens_after  ?? d.output_tokens ?? d.response_tokens ?? d.final_tokens  ?? null;
+  document.getElementById("tok-in").textContent  = tokIn  !== null ? Number(tokIn).toLocaleString()  : "—";
+  document.getElementById("tok-out").textContent = tokOut !== null ? Number(tokOut).toLocaleString() : "—";
+
+  // Decision
+  const decEl = document.getElementById("decision");
+  const warn  = (d.truncated) || (d.body_count > 0) || (d.block_count > 0);
+  decEl.className = "decision " + (warn ? "warn" : "ok");
+  document.getElementById("decision-text").textContent =
+    d.body_decision || d.reason || step.description.split(".")[0] + ".";
+
+  // Metrics table (safe DOM creation, no innerHTML)
+  const tbl  = document.getElementById("metrics-tbl");
+  const rows = buildMetricsRows(step);
+  while (tbl.firstChild) tbl.removeChild(tbl.firstChild);
+  rows.forEach(([k, v]) => {
+    const tr = document.createElement("tr");
+    const td1 = document.createElement("td"); td1.textContent = k;
+    const td2 = document.createElement("td"); td2.textContent = v;
+    tr.appendChild(td1); tr.appendChild(td2);
+    tbl.appendChild(tr);
+  });
+
+  // Preview (safe: textContent only)
+  document.getElementById("preview-body").textContent = buildPreviewText(step);
+
+  // Buttons
+  document.getElementById("btn-first").disabled = idx === 0;
+  document.getElementById("btn-prev").disabled  = idx === 0;
+  document.getElementById("btn-next").disabled  = idx === STEPS.length-1;
+  document.getElementById("btn-last").disabled  = idx === STEPS.length-1;
+}
+
+document.getElementById("btn-first").addEventListener("click", () => render(0));
+document.getElementById("btn-prev").addEventListener("click",  () => { if(idx>0) render(idx-1); });
+document.getElementById("btn-next").addEventListener("click",  () => { if(idx<STEPS.length-1) render(idx+1); });
+document.getElementById("btn-last").addEventListener("click",  () => render(STEPS.length-1));
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") { if(idx<STEPS.length-1) render(idx+1); }
+  if (e.key === "ArrowLeft"  || e.key === "ArrowUp")   { if(idx>0)              render(idx-1); }
+});
+
+render(0);
+</script>
+</body>
+</html>

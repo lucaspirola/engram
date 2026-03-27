@@ -106,7 +106,7 @@ async def test_growing_history_triggers_fold():
     sb = ReplSandbox(); sb.create_session("grow")
     fold_called = []
 
-    async def mock_fold(tail, model, max_tok, api_base=""):
+    async def mock_fold(tail, model, max_tok, api_base="", api_key=""):
         fold_called.append(len(tail))
         return "Prior turns summarised"
 

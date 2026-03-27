@@ -27,8 +27,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         session_id = request.headers.get("x-session-id", "default")
         if session_id not in _sandbox._sessions:
             _sandbox.create_session(session_id)
+        # Debug context forwarded by simulation scripts: {"turn": 1, "agent": "router"}
+        dbg: dict = {}
+        raw_dbg = request.headers.get("x-debug-context", "")
+        if raw_dbg:
+            try:
+                dbg = json.loads(raw_dbg)
+            except Exception:
+                pass
         result = await orchestrate(session_id, body.messages, _sandbox, _s,
-                                   model=body.model)
+                                   model=body.model,
+                                   _dbg_turn=dbg.get("turn", 0),
+                                   _dbg_agent=dbg.get("agent", ""))
         stats_header = {"X-Loop-Stats": json.dumps(result.stats)}
         if body.stream:
             stream_payload = dict(result.backend_payload, stream=True)
