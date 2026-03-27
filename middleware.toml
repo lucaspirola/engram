@@ -1,0 +1,27 @@
+# Loop Middleware — Master Configuration
+# Priority: LOOP_* env vars > this file > built-in defaults
+# Set LOOP_CONFIG_FILE=/abs/path/middleware.toml to use a different location.
+
+proxy_port = 8888
+proxy_host = "0.0.0.0"
+backend_url = "http://localhost:8080"
+
+# Context management
+max_backend_context_tokens = 8192
+body_token_threshold = 1000
+body_line_threshold = 50
+egress_token_limit = 1500
+
+# History compression
+# For llama.cpp: set OPENAI_API_BASE=http://localhost:8080/v1 and use:
+#   summarizer_model = "openai/local-llama"
+summarizer_model = "ollama/mistral"
+summarizer_max_tokens = 300
+
+# REPL execution
+repl_timeout_seconds = 5.0
+
+# Memory database
+db_path = "hgmem.db"
+
+thought_streaming = true
