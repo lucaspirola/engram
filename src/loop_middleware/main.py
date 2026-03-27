@@ -1,6 +1,6 @@
 from __future__ import annotations
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from loop_middleware.config import Settings
 from loop_middleware.schemas import ChatCompletionRequest
@@ -12,15 +12,15 @@ _sandbox = ReplSandbox()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    yield  # DB init added in Task 9
+    yield
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     _s = settings or _settings
     app = FastAPI(title="Loop Middleware", lifespan=lifespan)
 
     @app.post("/v1/chat/completions")
-    async def chat_completions(body: ChatCompletionRequest):
-        session_id = "default"  # Task 9 spec doesn't require x-session-id header yet
+    async def chat_completions(request: Request, body: ChatCompletionRequest):
+        session_id = request.headers.get("x-session-id", "default")
         if session_id not in _sandbox._sessions:
             _sandbox.create_session(session_id)
         result = await orchestrate(session_id, body.messages, _sandbox, _s)
