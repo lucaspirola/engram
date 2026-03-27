@@ -123,6 +123,7 @@ async def orchestrate(session_id: str, messages: list[ChatMessage],
              + "\n\nProvide the final answer."},
         ]
         followup = _truncate_to_cap(followup, settings.max_backend_context_tokens)
+        _assembled_payload = {"model": model, "messages": followup}
         response = await forward_request(
             {"model": model, "messages": followup}, settings)
 

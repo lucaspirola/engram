@@ -1,5 +1,4 @@
 from __future__ import annotations
-from typing import AsyncIterator
 import httpx
 from loop_middleware.config import Settings
 
@@ -12,9 +11,7 @@ async def forward_request(payload: dict, settings: Settings) -> dict:
         return resp.json()
 
 
-async def forward_request_stream(
-    payload: dict, settings: Settings
-) -> AsyncIterator[bytes]:
+async def forward_request_stream(payload: dict, settings: Settings):
     """Stream raw SSE bytes from the backend."""
     async with httpx.AsyncClient() as client:
         async with client.stream(
