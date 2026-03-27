@@ -1,0 +1,11 @@
+from __future__ import annotations
+import httpx
+from loop_middleware.config import Settings
+
+async def forward_request(payload: dict, settings: Settings) -> dict:
+    async with httpx.AsyncClient() as client:
+        resp = await client.post(
+            f"{settings.backend_url}/v1/chat/completions",
+            json=payload, timeout=120.0)
+        resp.raise_for_status()
+        return resp.json()
