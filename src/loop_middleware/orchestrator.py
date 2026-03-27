@@ -56,6 +56,7 @@ class OrchestratorResult:
     response: dict
     repl_vars_injected: list[str] = field(default_factory=list)
     compressed_tail: str = ""
+    backend_payload: dict = field(default_factory=dict)  # for streaming passthrough
 
 def build_synthetic_prompt(head: ChatMessage, compressed_tail: str,
                             repl_vars: list[str]) -> str:
@@ -99,6 +100,7 @@ async def orchestrate(session_id: str, messages: list[ChatMessage],
 
     backend_payload["messages"] = _truncate_to_cap(
         backend_payload["messages"], settings.max_backend_context_tokens)
+    _assembled_payload = dict(backend_payload)  # snapshot before RLM loop
 
     response = await forward_request(backend_payload, settings)
 
@@ -125,4 +127,5 @@ async def orchestrate(session_id: str, messages: list[ChatMessage],
             {"model": model, "messages": followup}, settings)
 
     return OrchestratorResult(response=response, repl_vars_injected=repl_vars,
-                              compressed_tail=compressed_tail)
+                              compressed_tail=compressed_tail,
+                              backend_payload=_assembled_payload)

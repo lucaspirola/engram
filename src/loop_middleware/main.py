@@ -1,18 +1,21 @@
 from __future__ import annotations
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from loop_middleware.config import Settings
 from loop_middleware.schemas import ChatCompletionRequest
 from loop_middleware.orchestrator import orchestrate
 from loop_middleware.repl.sandbox import ReplSandbox
+import loop_middleware.proxy as _proxy
 
 _settings = Settings()
 _sandbox = ReplSandbox()
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
+
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     _s = settings or _settings
@@ -23,7 +26,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         session_id = request.headers.get("x-session-id", "default")
         if session_id not in _sandbox._sessions:
             _sandbox.create_session(session_id)
-        result = await orchestrate(session_id, body.messages, _sandbox, _s, model=body.model)
+        result = await orchestrate(session_id, body.messages, _sandbox, _s,
+                                   model=body.model)
+        if body.stream:
+            stream_payload = dict(result.backend_payload, stream=True)
+            async def _stream_gen():
+                async for chunk in _proxy.forward_request_stream(stream_payload, _s):
+                    yield chunk
+            return StreamingResponse(_stream_gen(), media_type="text/event-stream")
         return JSONResponse(result.response)
 
     @app.get("/v1/models")
