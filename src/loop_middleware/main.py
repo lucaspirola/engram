@@ -23,7 +23,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         session_id = request.headers.get("x-session-id", "default")
         if session_id not in _sandbox._sessions:
             _sandbox.create_session(session_id)
-        result = await orchestrate(session_id, body.messages, _sandbox, _s)
+        result = await orchestrate(session_id, body.messages, _sandbox, _s, model=body.model)
         return JSONResponse(result.response)
 
     @app.get("/v1/models")

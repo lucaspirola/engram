@@ -34,7 +34,8 @@ def build_synthetic_prompt(head: ChatMessage, compressed_tail: str,
     )
 
 async def orchestrate(session_id: str, messages: list[ChatMessage],
-                      sandbox: ReplSandbox, settings: Settings) -> OrchestratorResult:
+                      sandbox: ReplSandbox, settings: Settings,
+                      model: str = "local-llama") -> OrchestratorResult:
     payload = deconstruct(messages, settings.body_line_threshold,
                           settings.body_token_threshold)
 
@@ -50,7 +51,7 @@ async def orchestrate(session_id: str, messages: list[ChatMessage],
         repl_vars.append(var_name)
 
     synthetic_content = build_synthetic_prompt(payload.head, compressed_tail, repl_vars)
-    backend_payload = {"model": "local-llama",
+    backend_payload = {"model": model,
                        "messages": [{"role": "user", "content": synthetic_content}]}
 
     mem = HGMem(settings.db_path)
@@ -83,7 +84,7 @@ async def orchestrate(session_id: str, messages: list[ChatMessage],
              + "\n\nProvide the final answer."},
         ]
         response = await forward_request(
-            {"model": "local-llama", "messages": followup}, settings)
+            {"model": model, "messages": followup}, settings)
 
     return OrchestratorResult(response=response, repl_vars_injected=repl_vars,
                               compressed_tail=compressed_tail)

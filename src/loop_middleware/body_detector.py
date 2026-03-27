@@ -13,9 +13,9 @@ class BodyDetection:
 
 def is_body(content: str, line_threshold: int, token_threshold: int,
             role: str = "user") -> BodyDetection:
-    if role == "tool":
+    if role in ("tool", "system"):
         toks = len(_ENC.encode(content))
-        return BodyDetection(False, "tool role exempt", toks, content.count("\n"))
+        return BodyDetection(False, f"{role} role exempt", toks, content.count("\n"))
     lines = content.count("\n") + 1
     tokens = len(_ENC.encode(content))
     if lines >= line_threshold:
