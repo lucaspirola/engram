@@ -2,8 +2,8 @@ import json
 import pytest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
-import loop_middleware.proxy as _proxy_mod
-from loop_middleware.main import create_app
+import engram.proxy as _proxy_mod
+from engram.main import create_app
 
 SSE_CHUNKS = [
     b'data: {"id":"c1","object":"chat.completion.chunk","choices":[{"delta":{"content":"Hello"},"finish_reason":null}]}\n\n',
@@ -27,7 +27,7 @@ async def _mock_stream(payload, settings):
 
 
 def test_stream_true_returns_text_event_stream():
-    with patch("loop_middleware.orchestrator.forward_request",
+    with patch("engram.orchestrator.forward_request",
                return_value=BACKEND_RESPONSE):
         with patch.object(_proxy_mod, "forward_request_stream",
                           side_effect=_mock_stream):
@@ -39,7 +39,7 @@ def test_stream_true_returns_text_event_stream():
 
 
 def test_sse_chunks_are_valid_openai_format():
-    with patch("loop_middleware.orchestrator.forward_request",
+    with patch("engram.orchestrator.forward_request",
                return_value=BACKEND_RESPONSE):
         with patch.object(_proxy_mod, "forward_request_stream",
                           side_effect=_mock_stream):
@@ -56,7 +56,7 @@ def test_sse_chunks_are_valid_openai_format():
 
 
 def test_done_terminator_present():
-    with patch("loop_middleware.orchestrator.forward_request",
+    with patch("engram.orchestrator.forward_request",
                return_value=BACKEND_RESPONSE):
         with patch.object(_proxy_mod, "forward_request_stream",
                           side_effect=_mock_stream):
@@ -85,7 +85,7 @@ def test_orchestration_applies_with_streaming():
         for chunk in SSE_CHUNKS:
             yield chunk
 
-    with patch("loop_middleware.orchestrator.forward_request",
+    with patch("engram.orchestrator.forward_request",
                return_value=BACKEND_RESPONSE):
         with patch.object(_proxy_mod, "forward_request_stream",
                           side_effect=_capture_stream):

@@ -1,7 +1,7 @@
 import pytest
 import tempfile
 import os
-from loop_middleware.memory.hgmem import HGMem
+from engram.memory.hgmem import HGMem
 
 
 @pytest.fixture

@@ -1,6 +1,7 @@
-# Loop Middleware — Master Configuration
-# Priority: LOOP_* env vars > this file > built-in defaults
-# Set LOOP_CONFIG_FILE=/abs/path/middleware.toml to use a different location.
+# ENGRAM — Master Configuration
+# ENGRAM = ENGRAM Nested Graph for Recursive Agent Memory
+# Priority: ENGRAM_* env vars > this file > built-in defaults
+# Set ENGRAM_CONFIG_FILE=/abs/path/engram.toml to use a different location.
 
 proxy_port = 8888
 proxy_host = "0.0.0.0"

@@ -1,6 +1,6 @@
 from __future__ import annotations
 import httpx
-from loop_middleware.config import Settings
+from engram.config import Settings
 
 async def forward_request(payload: dict, settings: Settings) -> dict:
     async with httpx.AsyncClient() as client:

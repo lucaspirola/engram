@@ -1,8 +1,8 @@
 import pytest, tempfile, os
-from loop_middleware.deconstructor import deconstruct
-from loop_middleware.schemas import ChatMessage
-from loop_middleware.repl.executor import execute_code
-from loop_middleware.repl.sandbox import ReplSandbox
+from engram.deconstructor import deconstruct
+from engram.schemas import ChatMessage
+from engram.repl.executor import execute_code
+from engram.repl.sandbox import ReplSandbox
 
 BIG = "\n".join([f"def f_{i}(): pass" for i in range(70)])
 
@@ -25,10 +25,10 @@ async def test_constraints_injected_into_backend_prompt():
     """Stored constraints must appear in the final prompt sent to backend (not filtered by summarization)."""
     import tempfile, os
     from unittest.mock import patch
-    from loop_middleware.memory.hgmem import HGMem
-    from loop_middleware.orchestrator import orchestrate
-    from loop_middleware.repl.sandbox import ReplSandbox
-    from loop_middleware.config import Settings
+    from engram.memory.hgmem import HGMem
+    from engram.orchestrator import orchestrate
+    from engram.repl.sandbox import ReplSandbox
+    from engram.config import Settings
 
     with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
         db_path = f.name
@@ -46,7 +46,7 @@ async def test_constraints_injected_into_backend_prompt():
             return {"choices": [{"message": {"content": "Done"}}]}
 
         settings = Settings(db_path=db_path)
-        with patch("loop_middleware.orchestrator.forward_request", side_effect=mock_forward):
+        with patch("engram.orchestrator.forward_request", side_effect=mock_forward):
             await orchestrate("ec", msgs, sb, settings)
 
         sent_content = str(captured.get("messages", ""))

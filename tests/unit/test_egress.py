@@ -1,5 +1,5 @@
 import pytest, json
-from loop_middleware.egress import chunk_format, EgressMonitor, stream_tokens
+from engram.egress import chunk_format, EgressMonitor, stream_tokens
 
 def test_chunk_format_matches_openai_spec():
     chunk = chunk_format("Hello", "local-llama", "c1")

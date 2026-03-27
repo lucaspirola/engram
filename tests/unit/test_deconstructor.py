@@ -1,5 +1,5 @@
-from loop_middleware.deconstructor import deconstruct, DeconstructedPayload
-from loop_middleware.schemas import ChatMessage
+from engram.deconstructor import deconstruct, DeconstructedPayload
+from engram.schemas import ChatMessage
 
 def msgs(*pairs):
     return [ChatMessage(role=r, content=c) for r, c in pairs]

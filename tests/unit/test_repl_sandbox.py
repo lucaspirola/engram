@@ -1,5 +1,5 @@
 import pytest
-from loop_middleware.repl.sandbox import ReplSandbox
+from engram.repl.sandbox import ReplSandbox
 
 def test_create_and_get():
     sb = ReplSandbox()

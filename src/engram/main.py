@@ -3,11 +3,11 @@ import json
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
-from loop_middleware.config import Settings
-from loop_middleware.schemas import ChatCompletionRequest
-from loop_middleware.orchestrator import orchestrate
-from loop_middleware.repl.sandbox import ReplSandbox
-import loop_middleware.proxy as _proxy
+from engram.config import Settings
+from engram.schemas import ChatCompletionRequest
+from engram.orchestrator import orchestrate
+from engram.repl.sandbox import ReplSandbox
+import engram.proxy as _proxy
 
 _settings = Settings()
 _sandbox = ReplSandbox()
@@ -20,7 +20,7 @@ async def lifespan(app: FastAPI):
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     _s = settings or _settings
-    app = FastAPI(title="Loop Middleware", lifespan=lifespan)
+    app = FastAPI(title="ENGRAM", lifespan=lifespan)
 
     @app.post("/v1/chat/completions")
     async def chat_completions(request: Request, body: ChatCompletionRequest):

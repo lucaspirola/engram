@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "loop-middleware"
+name = "engram"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
@@ -27,4 +27,4 @@ pythonpath = ["src"]
 addopts = "-p no:launch_pytest -p no:launch_testing -p no:launch_ros -p no:ament_xmllint -p no:ament_pep257 -p no:ament_mypy -p no:ament_flake8 -p no:ament_copyright -p no:ament_lint -p no:colcon_core_warnings_stderr"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/loop_middleware"]
+packages = ["src/engram"]

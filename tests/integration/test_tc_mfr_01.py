@@ -2,11 +2,11 @@
 import pytest
 import tiktoken
 from unittest.mock import patch
-from loop_middleware.schemas import ChatMessage
-from loop_middleware.deconstructor import deconstruct
-from loop_middleware.orchestrator import orchestrate
-from loop_middleware.repl.sandbox import ReplSandbox
-from loop_middleware.config import Settings
+from engram.schemas import ChatMessage
+from engram.deconstructor import deconstruct
+from engram.orchestrator import orchestrate
+from engram.repl.sandbox import ReplSandbox
+from engram.config import Settings
 
 _ENC = tiktoken.get_encoding("cl100k_base")
 LARGE_FILE = "\n".join([f"def func_{i}(x): return x + {i}" for i in range(200)])
@@ -31,8 +31,8 @@ async def test_mfr_backend_receives_synthetic_prompt_not_raw_files():
         captured.update(payload)
         return {"choices": [{"message": {"content": "Found func_5 in ctx_v1"}}]}
 
-    with patch("loop_middleware.orchestrator.forward_request", side_effect=mock_forward):
-        with patch("loop_middleware.orchestrator.fold_history", return_value="• system"):
+    with patch("engram.orchestrator.forward_request", side_effect=mock_forward):
+        with patch("engram.orchestrator.fold_history", return_value="• system"):
             await orchestrate("mfr", BIG_PAYLOAD, sb, settings)
 
     sent_content = captured["messages"][-1]["content"]

@@ -1,5 +1,5 @@
-from loop_middleware.repl.sandbox import ReplSandbox
-from loop_middleware.repl.executor import execute_code, extract_repl_blocks
+from engram.repl.sandbox import ReplSandbox
+from engram.repl.executor import execute_code, extract_repl_blocks
 
 def test_extract_finds_repl_blocks():
     text = "```repl\nprint('hi')\n```"

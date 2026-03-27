@@ -1,4 +1,4 @@
-from loop_middleware.body_detector import is_body, BodyDetection
+from engram.body_detector import is_body, BodyDetection
 
 SHORT = "Refactor the auth module."
 LONG_CODE = "\n".join([f"x = {i}" for i in range(80)])  # 80 lines

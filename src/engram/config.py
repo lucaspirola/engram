@@ -6,7 +6,7 @@ from pydantic_settings.main import PydanticBaseSettingsSource
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="LOOP_", case_sensitive=False)
+    model_config = SettingsConfigDict(env_prefix="ENGRAM_", case_sensitive=False)
 
     proxy_port: int = 8888
     proxy_host: str = "0.0.0.0"
@@ -32,7 +32,7 @@ class Settings(BaseSettings):
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
         # Priority: constructor kwargs > env vars > TOML file > built-in defaults
-        toml_path = Path(os.environ.get("LOOP_CONFIG_FILE", "middleware.toml"))
+        toml_path = Path(os.environ.get("ENGRAM_CONFIG_FILE", "engram.toml"))
         if toml_path.exists():
             return (init_settings, env_settings,
                     TomlConfigSettingsSource(settings_cls, toml_file=toml_path))

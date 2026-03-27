@@ -1,7 +1,7 @@
 import pytest
 from unittest.mock import patch, MagicMock
-from loop_middleware.history_fold import fold_history
-from loop_middleware.schemas import ChatMessage
+from engram.history_fold import fold_history
+from engram.schemas import ChatMessage
 
 HISTORY = [ChatMessage(role="user", content="Build a FastAPI app"),
            ChatMessage(role="assistant", content="Starting with main.py")] * 5
@@ -15,7 +15,7 @@ def mock_response():
 
 @pytest.mark.asyncio
 async def test_fold_returns_summary(mock_response):
-    with patch("loop_middleware.history_fold.litellm.acompletion",
+    with patch("engram.history_fold.litellm.acompletion",
                return_value=mock_response):
         result = await fold_history(HISTORY, "ollama/mistral", 300)
     assert result == MOCK_SUMMARY
@@ -27,7 +27,7 @@ async def test_fold_empty_returns_empty():
 
 @pytest.mark.asyncio
 async def test_fold_sends_summarization_prompt(mock_response):
-    with patch("loop_middleware.history_fold.litellm.acompletion",
+    with patch("engram.history_fold.litellm.acompletion",
                return_value=mock_response) as mock_call:
         await fold_history(HISTORY, "ollama/mistral", 300)
     sent_messages = mock_call.call_args[1]["messages"]
@@ -36,14 +36,14 @@ async def test_fold_sends_summarization_prompt(mock_response):
 
 @pytest.mark.asyncio
 async def test_fold_history_graceful_on_litellm_failure():
-    with patch("loop_middleware.history_fold.litellm.acompletion",
+    with patch("engram.history_fold.litellm.acompletion",
                side_effect=Exception("connection refused")):
         result = await fold_history(HISTORY, "ollama/mistral", 300)
     assert result == ""
 
 @pytest.mark.asyncio
 async def test_fold_history_passes_api_base(mock_response):
-    with patch("loop_middleware.history_fold.litellm.acompletion",
+    with patch("engram.history_fold.litellm.acompletion",
                return_value=mock_response) as mock_call:
         await fold_history(HISTORY, "openai/local", 300, api_base="http://localhost:8080/v1")
     kwargs = mock_call.call_args[1]

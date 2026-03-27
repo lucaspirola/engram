@@ -1,6 +1,6 @@
 from __future__ import annotations
 import json
-from loop_middleware.memory.db import get_connection, init_db
+from engram.memory.db import get_connection, init_db
 
 
 class HGMem:

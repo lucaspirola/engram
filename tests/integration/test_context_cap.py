@@ -1,10 +1,10 @@
 import pytest
 import tiktoken
 from unittest.mock import patch
-from loop_middleware.orchestrator import orchestrate, _truncate_to_cap
-from loop_middleware.repl.sandbox import ReplSandbox
-from loop_middleware.config import Settings
-from loop_middleware.schemas import ChatMessage
+from engram.orchestrator import orchestrate, _truncate_to_cap
+from engram.repl.sandbox import ReplSandbox
+from engram.config import Settings
+from engram.schemas import ChatMessage
 
 _ENC = tiktoken.get_encoding("cl100k_base")
 
@@ -46,8 +46,8 @@ async def test_truncation_applied_before_forwarding():
         captured.update(payload)
         return {"choices": [{"message": {"content": "Done"}}]}
 
-    with patch("loop_middleware.orchestrator.forward_request", side_effect=mock_forward):
-        with patch("loop_middleware.orchestrator.fold_history", return_value=""):
+    with patch("engram.orchestrator.forward_request", side_effect=mock_forward):
+        with patch("engram.orchestrator.fold_history", return_value=""):
             await orchestrate("cap_test", msgs, sb,
                               Settings(max_backend_context_tokens=300))
 

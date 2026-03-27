@@ -1,6 +1,6 @@
 import pytest
 from pydantic import ValidationError
-from loop_middleware.schemas import ChatCompletionRequest, ChatMessage
+from engram.schemas import ChatCompletionRequest, ChatMessage
 
 
 def test_valid_request():

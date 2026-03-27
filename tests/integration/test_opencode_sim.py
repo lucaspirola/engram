@@ -9,12 +9,12 @@ import tempfile
 from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
-from loop_middleware.config import Settings
-from loop_middleware.main import create_app
-from loop_middleware.memory.hgmem import HGMem
-from loop_middleware.orchestrator import orchestrate
-from loop_middleware.repl.sandbox import ReplSandbox
-from loop_middleware.schemas import ChatMessage
+from engram.config import Settings
+from engram.main import create_app
+from engram.memory.hgmem import HGMem
+from engram.orchestrator import orchestrate
+from engram.repl.sandbox import ReplSandbox
+from engram.schemas import ChatMessage
 
 # Realistic large file: 80 handlers, 240+ lines
 LARGE_FILE = "\n".join([
@@ -38,9 +38,9 @@ def test_initial_context_load_returns_200():
             {"role": "user", "content": "List all handler functions."},
         ],
     }
-    with patch("loop_middleware.orchestrator.forward_request",
+    with patch("engram.orchestrator.forward_request",
                return_value=BACKEND_RESPONSE):
-        with patch("loop_middleware.orchestrator.fold_history", return_value=""):
+        with patch("engram.orchestrator.fold_history", return_value=""):
             resp = TestClient(create_app()).post("/v1/chat/completions", json=payload)
     assert resp.status_code == 200
 
@@ -61,8 +61,8 @@ def test_file_edit_request_offloads_file_to_repl():
         captured.update(p)
         return BACKEND_RESPONSE
 
-    with patch("loop_middleware.orchestrator.forward_request", side_effect=capture):
-        with patch("loop_middleware.orchestrator.fold_history", return_value=""):
+    with patch("engram.orchestrator.forward_request", side_effect=capture):
+        with patch("engram.orchestrator.fold_history", return_value=""):
             TestClient(create_app()).post("/v1/chat/completions", json=payload)
 
     content = str(captured.get("messages", ""))
@@ -83,8 +83,8 @@ def test_multi_file_analysis_five_files_all_offloaded():
         captured.update(p)
         return BACKEND_RESPONSE
 
-    with patch("loop_middleware.orchestrator.forward_request", side_effect=capture):
-        with patch("loop_middleware.orchestrator.fold_history", return_value=""):
+    with patch("engram.orchestrator.forward_request", side_effect=capture):
+        with patch("engram.orchestrator.fold_history", return_value=""):
             TestClient(create_app()).post("/v1/chat/completions",
                                          json={"model": "local-llama",
                                                "messages": messages})
@@ -110,11 +110,11 @@ async def test_growing_history_triggers_fold():
         fold_called.append(len(tail))
         return "Prior turns summarised"
 
-    with patch("loop_middleware.orchestrator.HGMem") as mock_mem_cls:
+    with patch("engram.orchestrator.HGMem") as mock_mem_cls:
         mock_mem_cls.return_value.init = AsyncMock()
         mock_mem_cls.return_value.get_all_constraints = AsyncMock(return_value=[])
-        with patch("loop_middleware.orchestrator.fold_history", side_effect=mock_fold):
-            with patch("loop_middleware.orchestrator.forward_request",
+        with patch("engram.orchestrator.fold_history", side_effect=mock_fold):
+            with patch("engram.orchestrator.forward_request",
                        return_value=BACKEND_RESPONSE):
                 result = await orchestrate("grow", history, sb, Settings())
 
@@ -128,10 +128,10 @@ async def test_simple_query_no_repl_offloading():
     msgs = [ChatMessage(role="user", content="What is 2+2?")]
     sb = ReplSandbox(); sb.create_session("simple")
 
-    with patch("loop_middleware.orchestrator.HGMem") as mock_mem_cls:
+    with patch("engram.orchestrator.HGMem") as mock_mem_cls:
         mock_mem_cls.return_value.init = AsyncMock()
         mock_mem_cls.return_value.get_all_constraints = AsyncMock(return_value=[])
-        with patch("loop_middleware.orchestrator.forward_request",
+        with patch("engram.orchestrator.forward_request",
                    return_value=BACKEND_RESPONSE):
             result = await orchestrate("simple", msgs, sb, Settings())
 
@@ -148,12 +148,12 @@ async def test_system_prompt_not_offloaded_even_if_long():
     ]
     sb = ReplSandbox(); sb.create_session("sys_exempt")
 
-    with patch("loop_middleware.orchestrator.HGMem") as mock_mem_cls:
+    with patch("engram.orchestrator.HGMem") as mock_mem_cls:
         mock_mem_cls.return_value.init = AsyncMock()
         mock_mem_cls.return_value.get_all_constraints = AsyncMock(return_value=[])
-        with patch("loop_middleware.orchestrator.forward_request",
+        with patch("engram.orchestrator.forward_request",
                    return_value=BACKEND_RESPONSE):
-            with patch("loop_middleware.orchestrator.fold_history", return_value=""):
+            with patch("engram.orchestrator.fold_history", return_value=""):
                 result = await orchestrate("sys_exempt", msgs, sb, Settings())
 
     assert result.repl_vars_injected == []
@@ -172,9 +172,9 @@ def test_tool_calls_message_accepted():
             {"role": "user", "content": "Great, commit."},
         ],
     }
-    with patch("loop_middleware.orchestrator.forward_request",
+    with patch("engram.orchestrator.forward_request",
                return_value=BACKEND_RESPONSE):
-        with patch("loop_middleware.orchestrator.fold_history", return_value=""):
+        with patch("engram.orchestrator.fold_history", return_value=""):
             resp = TestClient(create_app()).post("/v1/chat/completions", json=payload)
     assert resp.status_code == 200
 
@@ -188,7 +188,7 @@ def test_model_name_forwarded_to_backend():
         captured.update(p)
         return BACKEND_RESPONSE
 
-    with patch("loop_middleware.orchestrator.forward_request", side_effect=capture):
+    with patch("engram.orchestrator.forward_request", side_effect=capture):
         TestClient(create_app()).post(
             "/v1/chat/completions",
             json={"model": model_name,
@@ -203,10 +203,10 @@ async def test_session_continuity_repl_vars_persist():
     sb = ReplSandbox(); sb.create_session("sess")
     big = "\n".join([f"val_{i} = {i}" for i in range(60)])
 
-    with patch("loop_middleware.orchestrator.HGMem") as mock_mem_cls:
+    with patch("engram.orchestrator.HGMem") as mock_mem_cls:
         mock_mem_cls.return_value.init = AsyncMock()
         mock_mem_cls.return_value.get_all_constraints = AsyncMock(return_value=[])
-        with patch("loop_middleware.orchestrator.forward_request",
+        with patch("engram.orchestrator.forward_request",
                    return_value=BACKEND_RESPONSE):
             r1 = await orchestrate(
                 "sess",
@@ -237,7 +237,7 @@ async def test_stored_constraint_appears_in_payload():
             captured.update(p)
             return BACKEND_RESPONSE
 
-        with patch("loop_middleware.orchestrator.forward_request",
+        with patch("engram.orchestrator.forward_request",
                    side_effect=capture):
             await orchestrate(
                 "constr",
@@ -271,10 +271,10 @@ async def test_context_cap_enforced_in_full_pipeline():
     # cap=50 ensures the template (referencing 4 REPL vars + head + template boilerplate)
     # exceeds the limit and forces _truncate_to_cap to truncate content
     settings = Settings(max_backend_context_tokens=50, body_token_threshold=200)
-    with patch("loop_middleware.orchestrator.HGMem") as mock_mem_cls:
+    with patch("engram.orchestrator.HGMem") as mock_mem_cls:
         mock_mem_cls.return_value.init = AsyncMock()
         mock_mem_cls.return_value.get_all_constraints = AsyncMock(return_value=[])
-        with patch("loop_middleware.orchestrator.forward_request", side_effect=capture):
+        with patch("engram.orchestrator.forward_request", side_effect=capture):
             await orchestrate("cap_e2e", msgs, sb, settings)
 
     total = sum(len(_enc.encode(m.get("content") or ""))

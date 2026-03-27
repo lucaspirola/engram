@@ -1,13 +1,13 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-from loop_middleware.config import Settings
-from loop_middleware.schemas import ChatMessage
-from loop_middleware.deconstructor import deconstruct
-from loop_middleware.history_fold import fold_history
-from loop_middleware.repl.sandbox import ReplSandbox
-from loop_middleware.repl.executor import extract_repl_blocks, execute_code
-from loop_middleware.proxy import forward_request
-from loop_middleware.memory.hgmem import HGMem
+from engram.config import Settings
+from engram.schemas import ChatMessage
+from engram.deconstructor import deconstruct
+from engram.history_fold import fold_history
+from engram.repl.sandbox import ReplSandbox
+from engram.repl.executor import extract_repl_blocks, execute_code
+from engram.proxy import forward_request
+from engram.memory.hgmem import HGMem
 import tiktoken as _tiktoken
 
 _TIKTOKEN_ENC = _tiktoken.get_encoding("cl100k_base")

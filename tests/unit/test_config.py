@@ -1,4 +1,4 @@
-from loop_middleware.config import Settings
+from engram.config import Settings
 
 def test_default_port():
     assert Settings().proxy_port == 8888
@@ -13,5 +13,5 @@ def test_egress_token_limit():
     assert Settings().egress_token_limit == 1500
 
 def test_env_override(monkeypatch):
-    monkeypatch.setenv("LOOP_PROXY_PORT", "9999")
+    monkeypatch.setenv("ENGRAM_PROXY_PORT", "9999")
     assert Settings().proxy_port == 9999

@@ -1,8 +1,8 @@
 import pytest
 from unittest.mock import patch, MagicMock
-from loop_middleware.orchestrator import build_synthetic_prompt
-from loop_middleware.schemas import ChatMessage
-from loop_middleware.repl.sandbox import ReplSandbox
+from engram.orchestrator import build_synthetic_prompt
+from engram.schemas import ChatMessage
+from engram.repl.sandbox import ReplSandbox
 
 def test_build_synthetic_prompt_includes_repl_vars():
     head = ChatMessage(role="user", content="Refactor login function")
@@ -15,13 +15,13 @@ def test_build_synthetic_prompt_no_body_returns_head_content():
 
 @pytest.mark.asyncio
 async def test_orchestrate_no_body_skips_repl():
-    from loop_middleware.orchestrator import orchestrate
-    from loop_middleware.config import Settings
+    from engram.orchestrator import orchestrate
+    from engram.config import Settings
 
     msgs = [ChatMessage(role="user", content="Hello")]
     sb = ReplSandbox(); sb.create_session("s")
 
-    with patch("loop_middleware.orchestrator.forward_request",
+    with patch("engram.orchestrator.forward_request",
                return_value={"choices": [{"message": {"content": "Hi"}}]}):
         result = await orchestrate("s", msgs, sb, Settings())
 
@@ -29,8 +29,8 @@ async def test_orchestrate_no_body_skips_repl():
 
 @pytest.mark.asyncio
 async def test_orchestrate_forwards_model_name():
-    from loop_middleware.orchestrator import orchestrate
-    from loop_middleware.config import Settings
+    from engram.orchestrator import orchestrate
+    from engram.config import Settings
 
     msgs = [ChatMessage(role="user", content="Hello")]
     sb = ReplSandbox(); sb.create_session("m1")
@@ -40,7 +40,7 @@ async def test_orchestrate_forwards_model_name():
         captured.update(payload)
         return {"choices": [{"message": {"content": "Hi"}}]}
 
-    with patch("loop_middleware.orchestrator.forward_request",
+    with patch("engram.orchestrator.forward_request",
                side_effect=mock_forward):
         await orchestrate("m1", msgs, sb, Settings(),
                           model="deepseek/deepseek-coder-33b")

@@ -1,7 +1,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-from loop_middleware.schemas import ChatMessage
-from loop_middleware.body_detector import is_body
+from engram.schemas import ChatMessage
+from engram.body_detector import is_body
 
 @dataclass
 class DeconstructedPayload:

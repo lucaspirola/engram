@@ -1,7 +1,7 @@
 from __future__ import annotations
 import logging
 import litellm
-from loop_middleware.schemas import ChatMessage
+from engram.schemas import ChatMessage
 
 _log = logging.getLogger(__name__)
 
