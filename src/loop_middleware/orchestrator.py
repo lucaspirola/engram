@@ -33,7 +33,7 @@ def _truncate_to_cap(messages: list[dict], cap: int) -> list[dict]:
         tail_msgs.pop(0)
     result = system_msgs + tail_msgs + [head_msg]
     # Last resort: truncate content of final message 10% at a time
-    while _count_msg_tokens(result) > cap and result:
+    while _count_msg_tokens(result) > cap:
         last = result[-1]
         tokens = _TIKTOKEN_ENC.encode(last.get("content") or "")
         new_len = max(0, int(len(tokens) * 0.9))
@@ -120,6 +120,7 @@ async def orchestrate(session_id: str, messages: list[ChatMessage],
             {"role": "user", "content": "REPL output:\n" + "\n".join(outputs)
              + "\n\nProvide the final answer."},
         ]
+        followup = _truncate_to_cap(followup, settings.max_backend_context_tokens)
         response = await forward_request(
             {"model": model, "messages": followup}, settings)
 
