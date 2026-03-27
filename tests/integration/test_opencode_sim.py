@@ -6,7 +6,7 @@ streams responses, uses full model paths, and may include tool_call messages.
 import os
 import pytest
 import tempfile
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from fastapi.testclient import TestClient
 
 from loop_middleware.config import Settings
@@ -110,10 +110,13 @@ async def test_growing_history_triggers_fold():
         fold_called.append(len(tail))
         return "Prior turns summarised"
 
-    with patch("loop_middleware.orchestrator.fold_history", side_effect=mock_fold):
-        with patch("loop_middleware.orchestrator.forward_request",
-                   return_value=BACKEND_RESPONSE):
-            result = await orchestrate("grow", history, sb, Settings())
+    with patch("loop_middleware.orchestrator.HGMem") as mock_mem_cls:
+        mock_mem_cls.return_value.init = AsyncMock()
+        mock_mem_cls.return_value.get_all_constraints = AsyncMock(return_value=[])
+        with patch("loop_middleware.orchestrator.fold_history", side_effect=mock_fold):
+            with patch("loop_middleware.orchestrator.forward_request",
+                       return_value=BACKEND_RESPONSE):
+                result = await orchestrate("grow", history, sb, Settings())
 
     assert fold_called, "fold_history must be called for multi-turn history"
     assert result.compressed_tail
@@ -125,9 +128,12 @@ async def test_simple_query_no_repl_offloading():
     msgs = [ChatMessage(role="user", content="What is 2+2?")]
     sb = ReplSandbox(); sb.create_session("simple")
 
-    with patch("loop_middleware.orchestrator.forward_request",
-               return_value=BACKEND_RESPONSE):
-        result = await orchestrate("simple", msgs, sb, Settings())
+    with patch("loop_middleware.orchestrator.HGMem") as mock_mem_cls:
+        mock_mem_cls.return_value.init = AsyncMock()
+        mock_mem_cls.return_value.get_all_constraints = AsyncMock(return_value=[])
+        with patch("loop_middleware.orchestrator.forward_request",
+                   return_value=BACKEND_RESPONSE):
+            result = await orchestrate("simple", msgs, sb, Settings())
 
     assert result.repl_vars_injected == []
 
@@ -142,10 +148,13 @@ async def test_system_prompt_not_offloaded_even_if_long():
     ]
     sb = ReplSandbox(); sb.create_session("sys_exempt")
 
-    with patch("loop_middleware.orchestrator.forward_request",
-               return_value=BACKEND_RESPONSE):
-        with patch("loop_middleware.orchestrator.fold_history", return_value=""):
-            result = await orchestrate("sys_exempt", msgs, sb, Settings())
+    with patch("loop_middleware.orchestrator.HGMem") as mock_mem_cls:
+        mock_mem_cls.return_value.init = AsyncMock()
+        mock_mem_cls.return_value.get_all_constraints = AsyncMock(return_value=[])
+        with patch("loop_middleware.orchestrator.forward_request",
+                   return_value=BACKEND_RESPONSE):
+            with patch("loop_middleware.orchestrator.fold_history", return_value=""):
+                result = await orchestrate("sys_exempt", msgs, sb, Settings())
 
     assert result.repl_vars_injected == []
 
@@ -194,18 +203,22 @@ async def test_session_continuity_repl_vars_persist():
     sb = ReplSandbox(); sb.create_session("sess")
     big = "\n".join([f"val_{i} = {i}" for i in range(60)])
 
-    with patch("loop_middleware.orchestrator.forward_request",
-               return_value=BACKEND_RESPONSE):
-        r1 = await orchestrate(
-            "sess",
-            [ChatMessage(role="user", content=big),
-             ChatMessage(role="user", content="Load this")],
-            sb, Settings())
+    with patch("loop_middleware.orchestrator.HGMem") as mock_mem_cls:
+        mock_mem_cls.return_value.init = AsyncMock()
+        mock_mem_cls.return_value.get_all_constraints = AsyncMock(return_value=[])
+        with patch("loop_middleware.orchestrator.forward_request",
+                   return_value=BACKEND_RESPONSE):
+            r1 = await orchestrate(
+                "sess",
+                [ChatMessage(role="user", content=big),
+                 ChatMessage(role="user", content="Load this")],
+                sb, Settings())
 
     assert r1.repl_vars_injected
     var = r1.repl_vars_injected[0]
     ns = sb.get_namespace("sess")
-    assert var in ns and big in ns[var]
+    assert var in ns
+    assert ns[var] == big
 
 
 @pytest.mark.asyncio
@@ -238,11 +251,13 @@ async def test_stored_constraint_appears_in_payload():
 
 @pytest.mark.asyncio
 async def test_context_cap_enforced_in_full_pipeline():
-    """With a tight cap, payload reaching the backend must be within the limit."""
+    """With a tight cap, the synthetic prompt must be truncated to fit."""
     import tiktoken
     _enc = tiktoken.get_encoding("cl100k_base")
 
-    big = "word " * 300  # ~300 tokens each
+    # Use body_token_threshold=200 so 300-token messages are classified as body
+    # (offloaded to REPL vars), generating a synthetic prompt from the template
+    big = "word " * 300  # ~300 tokens, exceeds body_token_threshold=200
     msgs = [ChatMessage(role="user", content=big) for _ in range(4)]
     msgs.append(ChatMessage(role="user", content="Question"))
 
@@ -253,11 +268,15 @@ async def test_context_cap_enforced_in_full_pipeline():
         captured.update(p)
         return BACKEND_RESPONSE
 
-    settings = Settings(max_backend_context_tokens=200)
-    with patch("loop_middleware.orchestrator.forward_request", side_effect=capture):
-        with patch("loop_middleware.orchestrator.fold_history", return_value=""):
+    # cap=50 ensures the template (referencing 4 REPL vars + head + template boilerplate)
+    # exceeds the limit and forces _truncate_to_cap to truncate content
+    settings = Settings(max_backend_context_tokens=50, body_token_threshold=200)
+    with patch("loop_middleware.orchestrator.HGMem") as mock_mem_cls:
+        mock_mem_cls.return_value.init = AsyncMock()
+        mock_mem_cls.return_value.get_all_constraints = AsyncMock(return_value=[])
+        with patch("loop_middleware.orchestrator.forward_request", side_effect=capture):
             await orchestrate("cap_e2e", msgs, sb, settings)
 
     total = sum(len(_enc.encode(m.get("content") or ""))
                 for m in captured.get("messages", []))
-    assert total <= 200
+    assert total <= 50
