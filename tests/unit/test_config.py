@@ -13,5 +13,5 @@ def test_egress_token_limit():
     assert Settings().egress_token_limit == 1500
 
 def test_env_override(monkeypatch):
-    monkeypatch.setenv("PROXY_PORT", "9999")
+    monkeypatch.setenv("LOOP_PROXY_PORT", "9999")
     assert Settings().proxy_port == 9999

@@ -1,7 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="", case_sensitive=False)
+    model_config = SettingsConfigDict(env_prefix="LOOP_", case_sensitive=False)
 
     proxy_port: int = 8888
     proxy_host: str = "0.0.0.0"
