@@ -1,6 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import patch, AsyncMock
+from unittest.mock import patch
 
 PAYLOAD = {"model": "local-llama",
            "messages": [{"role": "user", "content": "Hello"}],
@@ -16,6 +16,7 @@ def test_chat_completions_endpoint_exists():
                return_value=BACKEND_RESPONSE) as mock:
         client = TestClient(create_app())
         resp = client.post("/v1/chat/completions", json=PAYLOAD)
+        mock.assert_called_once()
     assert resp.status_code == 200
 
 def test_models_endpoint_exists():
