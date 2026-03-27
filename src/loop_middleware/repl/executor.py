@@ -1,5 +1,5 @@
 from __future__ import annotations
-import io, re, sys, threading
+import ctypes, io, re, sys, threading
 from dataclasses import dataclass
 
 _REPL_BLOCK_RE = re.compile(r"```repl\n(.*?)```", re.DOTALL)
@@ -26,6 +26,8 @@ def execute_code(code: str, namespace: dict, timeout: float) -> ExecutionResult:
             # Python built-in eval of compiled bytecode in isolated namespace
             compiled = compile(code, "<repl>", "exec")
             eval(compiled, namespace)
+        except SystemExit:
+            pass  # raised by timeout cancellation via PyThreadState_SetAsyncExc
         except Exception as e:
             state["exception"] = repr(e)
         finally:
@@ -36,5 +38,8 @@ def execute_code(code: str, namespace: dict, timeout: float) -> ExecutionResult:
     t.join(timeout=timeout)
     if t.is_alive():
         state["timed_out"] = True
+        # Inject SystemExit into the timed-out thread to stop it from spinning
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(
+            ctypes.c_ulong(t.ident), ctypes.py_object(SystemExit))
     return ExecutionResult(stdout=out.getvalue(), stderr=err.getvalue(),
                            timed_out=state["timed_out"], exception=state["exception"])

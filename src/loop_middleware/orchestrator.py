@@ -7,6 +7,7 @@ from loop_middleware.history_fold import fold_history
 from loop_middleware.repl.sandbox import ReplSandbox
 from loop_middleware.repl.executor import extract_repl_blocks, execute_code
 from loop_middleware.proxy import forward_request
+from loop_middleware.memory.hgmem import HGMem
 
 _SYNTHETIC_TEMPLATE = (
     "You are an expert developer. The following files are too large for direct "
@@ -51,6 +52,16 @@ async def orchestrate(session_id: str, messages: list[ChatMessage],
     synthetic_content = build_synthetic_prompt(payload.head, compressed_tail, repl_vars)
     backend_payload = {"model": "local-llama",
                        "messages": [{"role": "user", "content": synthetic_content}]}
+
+    mem = HGMem(settings.db_path)
+    await mem.init()
+    constraints = await mem.get_all_constraints()
+    if constraints:
+        constraint_text = "\n".join(f"• {c['content']}" for c in constraints)
+        system_msg = {"role": "system",
+                      "content": f"[Constraints — do not violate]:\n{constraint_text}"}
+        backend_payload["messages"] = [system_msg] + backend_payload["messages"]
+
     response = await forward_request(backend_payload, settings)
 
     # RLM loop: if LLM returns repl code blocks, execute and feed output back
