@@ -12,7 +12,7 @@ BACKEND_RESPONSE = {"id": "c1", "object": "chat.completion",
 
 def test_chat_completions_endpoint_exists():
     from loop_middleware.main import create_app
-    with patch("loop_middleware.proxy.forward_request",
+    with patch("loop_middleware.orchestrator.forward_request",
                return_value=BACKEND_RESPONSE) as mock:
         client = TestClient(create_app())
         resp = client.post("/v1/chat/completions", json=PAYLOAD)

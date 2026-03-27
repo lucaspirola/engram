@@ -4,9 +4,11 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from loop_middleware.config import Settings
 from loop_middleware.schemas import ChatCompletionRequest
-import loop_middleware.proxy as proxy
+from loop_middleware.orchestrator import orchestrate
+from loop_middleware.repl.sandbox import ReplSandbox
 
 _settings = Settings()
+_sandbox = ReplSandbox()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -18,8 +20,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/v1/chat/completions")
     async def chat_completions(body: ChatCompletionRequest):
-        result = await proxy.forward_request(body.model_dump(), _s)
-        return JSONResponse(result)
+        session_id = "default"  # Task 9 spec doesn't require x-session-id header yet
+        if session_id not in _sandbox._sessions:
+            _sandbox.create_session(session_id)
+        result = await orchestrate(session_id, body.messages, _sandbox, _s)
+        return JSONResponse(result.response)
 
     @app.get("/v1/models")
     async def list_models():
