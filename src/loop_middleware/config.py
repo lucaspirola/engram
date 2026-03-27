@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     db_path: str = "hgmem.db"
     thought_streaming: bool = True
     max_backend_context_tokens: int = 8192  # hard cap on tokens sent to backend LLM
+    summarizer_api_base: str = ""  # e.g. "http://localhost:8080/v1"; empty = litellm default
 
     @classmethod
     def settings_customise_sources(

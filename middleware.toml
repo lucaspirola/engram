@@ -15,7 +15,8 @@ egress_token_limit = 1500
 # History compression
 # For llama.cpp: set OPENAI_API_BASE=http://localhost:8080/v1 and use:
 #   summarizer_model = "openai/local-llama"
-summarizer_model = "ollama/mistral"
+summarizer_model = "openai/GLM-4.7-Flash-REAP-23B-A3B-UD-Q4_K_XL.gguf"
+summarizer_api_base = "http://localhost:8080/v1"
 summarizer_max_tokens = 300
 
 # REPL execution

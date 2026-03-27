@@ -57,6 +57,7 @@ class OrchestratorResult:
     repl_vars_injected: list[str] = field(default_factory=list)
     compressed_tail: str = ""
     backend_payload: dict = field(default_factory=dict)  # for streaming passthrough
+    stats: dict = field(default_factory=dict)
 
 def build_synthetic_prompt(head: ChatMessage, compressed_tail: str,
                             repl_vars: list[str]) -> str:
@@ -77,7 +78,8 @@ async def orchestrate(session_id: str, messages: list[ChatMessage],
     compressed_tail = ""
     if payload.tail:
         compressed_tail = await fold_history(
-            payload.tail, settings.summarizer_model, settings.summarizer_max_tokens)
+            payload.tail, settings.summarizer_model, settings.summarizer_max_tokens,
+            api_base=settings.summarizer_api_base)
 
     repl_vars: list[str] = []
     for i, body_msg in enumerate(payload.body_messages):
@@ -127,6 +129,20 @@ async def orchestrate(session_id: str, messages: list[ChatMessage],
         response = await forward_request(
             {"model": model, "messages": followup}, settings)
 
+    stats = {
+        "session_id": session_id,
+        "model": model,
+        "input_msg_count": len(messages),
+        "input_tokens": _count_msg_tokens([{"content": m.content or ""} for m in messages]),
+        "body_offloaded": len(repl_vars),
+        "tail_folded": len(payload.tail),
+        "fold_produced": bool(compressed_tail),
+        "repl_vars": repl_vars,
+        "cap_tokens": settings.max_backend_context_tokens,
+        "backend_tokens_sent": _count_msg_tokens(_assembled_payload.get("messages", [])),
+        "rlm_blocks_executed": len(blocks) if blocks else 0,
+    }
     return OrchestratorResult(response=response, repl_vars_injected=repl_vars,
                               compressed_tail=compressed_tail,
-                              backend_payload=_assembled_payload)
+                              backend_payload=_assembled_payload,
+                              stats=stats)

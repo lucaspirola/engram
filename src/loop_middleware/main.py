@@ -1,4 +1,5 @@
 from __future__ import annotations
+import json
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -28,13 +29,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             _sandbox.create_session(session_id)
         result = await orchestrate(session_id, body.messages, _sandbox, _s,
                                    model=body.model)
+        stats_header = {"X-Loop-Stats": json.dumps(result.stats)}
         if body.stream:
             stream_payload = dict(result.backend_payload, stream=True)
             async def _stream_gen():
                 async for chunk in _proxy.forward_request_stream(stream_payload, _s):
                     yield chunk
-            return StreamingResponse(_stream_gen(), media_type="text/event-stream")
-        return JSONResponse(result.response)
+            return StreamingResponse(_stream_gen(), media_type="text/event-stream",
+                                     headers=stats_header)
+        return JSONResponse(result.response, headers=stats_header)
 
     @app.get("/v1/models")
     async def list_models():
